@@ -307,6 +307,4 @@ SoftSearch использует BM25 и правила на собственно
 
 - [dilrkaka](https://github.com/dilrkaka)
 - [llliaaanaaa](https://github.com/llliaaanaaa)
-- [tonechkamilashkamiay](https://github.com/tonechkamilashkamiay)
-- [polinnn0](https://github.com/polinnn0)
 - [amnyam3](https://github.com/amnyam3)
