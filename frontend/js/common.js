@@ -81,7 +81,7 @@
       ["index.html", "Каталог", "home"],
       ["compare.html", "Сравнение поиска", "compare"],
       ["analytics.html", "Аналитика", "analytics"]
-    ];
+    ].filter(([, , key]) => !cfg.PUBLIC_DEMO || key !== "analytics");
     $("#app-header").innerHTML = `
       <div class="container header-row">
         <a class="logo" href="index.html">Hackathonai Store</a>
@@ -94,6 +94,13 @@
     if (footer) footer.innerHTML = `<div class="container">Hackathonai Store. Учебный проект хакатона: умный поиск по каталогу программного обеспечения.</div>`;
 
     const banner = $("#demo-banner");
+    if (cfg.PUBLIC_DEMO) {
+      banner.hidden = false;
+      banner.textContent = "Учебная демонстрация поиска. Цены и наличие приведены по снимку каталога Softline. Не вводите личные данные.";
+      const input = $("#q");
+      if (input) input.maxLength = 200;
+      return;
+    }
     const showDemo = (on) => {
       banner.hidden = !on;
       banner.textContent = cfg.USE_MOCK

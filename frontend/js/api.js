@@ -165,6 +165,7 @@
 
     // Клики и действия. Ошибки не мешают пользователю.
     async event(payload) {
+      if (cfg.PUBLIC_DEMO) return;
       const body = { ...payload, event_id: payload.event_id || crypto.randomUUID(), ts: new Date().toISOString() };
       if (cfg.USE_MOCK) {
         try {
