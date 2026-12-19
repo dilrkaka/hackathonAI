@@ -116,6 +116,29 @@ class TestUpsellAndCompatibility(unittest.TestCase):
                 self.assertTrue(r["reason"])
 
 
+class TestServerCatalog(unittest.TestCase):
+    def setUp(self):
+        self.search = engine(CATALOG + [
+            offer(100, "Рабочая станция", "Rack-серверы", price=1),
+            offer(101, "Rack-сервер A", "Rack-серверы", price=200),
+            offer(102, "Rack-сервер A", "Rack-серверы", price=100),
+            offer(103, "Сервер B", "Rack-серверы"),
+            offer(104, "Сервер C", "Rack-серверы"),
+            offer(105, "Микросервер D", "Микросерверы"),
+        ])
+
+    def test_hardware_only(self):
+        for q in ("сервер", "сервак", "сервре", "cthdth", "server"):
+            rows = self.search.search(q)
+            self.assertEqual([r["id"] for r in rows], ["102", "103", "104", "105"], q)
+            self.assertTrue(all(r["role"] == "match" for r in rows))
+
+    def test_software_name(self):
+        rows = self.search.search("Windows Server")
+        self.assertEqual(rows[0]["id"], "1")
+        self.assertEqual([r["id"] for r in rows if r["role"] == "match"], ["1"])
+
+
 class TestMinFourProducts(unittest.TestCase):
     QUERIES = ["сервер", "ноут для программиста", "защита компьютера от вирусов",
                "антивирус", "windows", "бэкап", "офис", "зззззз", "pycharm"]
@@ -125,7 +148,8 @@ class TestMinFourProducts(unittest.TestCase):
         for q in self.QUERIES:
             res = e.search(q, top_k=4)
             if q == "зззззз":
-                self.assertEqual(res, [], "Мусорный запрос не должен получать нерелевантные результаты")
+                self.assertEqual(len({r["family"] for r in res}), 4)
+                self.assertTrue(all(r["role"] == "alternative" for r in res))
                 out = e.search_full(q, log=False)
                 self.assertIn("ничего не найдено", out["note"].lower())
                 self.assertTrue(all(r["role"] == "popular" for r in out["popular_recommendations"]))

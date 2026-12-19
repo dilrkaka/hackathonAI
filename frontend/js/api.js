@@ -88,6 +88,7 @@
     const cats = d.categories ?? d.priority_categories ?? d.category ?? null;
     return {
       items,
+      agent: d.agent,
       alternatives: products(firstArray(d, ["alternatives", "alternative_products", "alternative_results", "alternative"])),
       recommendations: products(firstArray(d, ["recommendations", "upsell", "upsells", "cross_sell", "related"])),
       popularRecommendations: products(firstArray(d, ["popular_recommendations"])),

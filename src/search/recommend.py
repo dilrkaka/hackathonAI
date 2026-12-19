@@ -43,7 +43,10 @@ def cross_sell(engine, anchor, exclude, limit, intent=None, want_platforms=None)
     """
     if not anchor or limit <= 0:
         return []
-    if intent and intent.get("upsell"):
+    windows_server = "windows server" in anchor["name"].lower()
+    if windows_server:
+        queries, why = ["резервное копирование"], "Для восстановления Windows Server"
+    elif intent and intent.get("upsell"):
         queries, why = intent["upsell"], intent["upsell_why"]
     else:
         queries, why = pick_rules(anchor)
@@ -56,6 +59,10 @@ def cross_sell(engine, anchor, exclude, limit, intent=None, want_platforms=None)
             have = product_platforms(r)
             if want and have and not (have & want):
                 continue  # платформа не из запроса
+            if windows_server:
+                if not r.get("available", True):
+                    continue
+                r = {**r, "guide": "windows-server-backup"}
             used.add(r["family"])
             found.append({**r, "role": "upsell", "reason": f"{why}: {q}"})
             break

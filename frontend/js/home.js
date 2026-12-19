@@ -256,6 +256,13 @@
     const parts = [];
     const categories = r.categories ?? [];
 
+    if (r.agent) {
+      const details = r.agent.active
+        ? `Локальный ИИ · ${esc(r.agent.model)} · Поиск в каталоге по запросу «${esc(r.agent.lookup)}»`
+        : "Локальная модель недоступна. Использован поиск по индексу.";
+      parts.push(`<p>${details}</p>`);
+    }
+
     if (r.correctedQuery) {
       parts.push(`
         <p>
@@ -265,6 +272,12 @@
           Вы искали «${esc(q)}».
         </p>
       `);
+    }
+
+    if (r.recommendations?.some(p => p.guide === "windows-server-backup")) {
+      parts.push(`<p class="notice-sub">Планируете восстановление Windows Server?
+        <a href="https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/forest-recovery-guide/ad-forest-recovery-backing-up-a-full-server" target="_blank" rel="noopener">Инструкция Microsoft по резервному копированию</a>.
+        Совместимость выбранного решения уточните у поставщика.</p>`);
     }
 
     if (r.note) {
@@ -414,7 +427,7 @@
       } else if (!items.length) {
         grid.innerHTML = emptyState(
           "Основных совпадений нет",
-          "Похожие товары показаны отдельно ниже."
+          "Ниже показаны другие предложения каталога."
         );
 
       } else {

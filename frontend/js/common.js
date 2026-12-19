@@ -52,6 +52,7 @@
           <div class="card-cat">${esc(p.category_name || "")}</div>
           <h3 class="card-title">${esc(p.name)}</h3>
           <div class="card-vendor">${esc(p.vendor || "")}</div>
+          ${p.reason ? `<div class="card-cat">${esc(p.reason)}</div>` : ""}
           <div class="card-foot">
             <div class="price"><span class="price-now">${esc(formatPrice(p))}</span>${p.old_price > p.price ? `<span class="price-old">${esc(money(p.old_price, p.currency))}</span>` : ""}</div>
             <span class="stock ${out ? "out" : "in"}">${out ? "Нет в наличии" : "В наличии"}</span>

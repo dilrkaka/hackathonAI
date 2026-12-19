@@ -3,6 +3,9 @@ from sqlalchemy import (
     Boolean, Numeric, Index
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON
+
+JSON_DATA = JSON().with_variant(JSONB(), "postgresql")
 
 metadata = MetaData()
 
@@ -32,7 +35,7 @@ products = Table(
     Column("image_url", Text),
     Column("url", Text),
     Column("sales_notes", Text),
-    Column("params", JSONB)
+    Column("params", JSON_DATA)
 )
 
 Index("ix_products_category", products.c.category_id)

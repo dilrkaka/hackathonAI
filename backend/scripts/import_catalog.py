@@ -2,7 +2,7 @@ import argparse
 from decimal import Decimal
 
 from lxml import etree
-from sqlalchemy.dialects.postgresql import insert
+from backend.app.database import insert
 
 from backend.app.database import engine
 from backend.app.models import metadata, categories, products

@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, event
 
 load_dotenv()
 
@@ -19,11 +19,24 @@ elif DATABASE_URL.startswith("postgresql://"):
         "postgresql://", "postgresql+psycopg://", 1
     )
 
+local = DATABASE_URL.startswith("sqlite:")
+if local:
+    from sqlalchemy.dialects.sqlite import insert
+else:
+    from sqlalchemy.dialects.postgresql import insert
+
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
-    connect_args={"connect_timeout": 10}
+    connect_args={"timeout": 15} if local else {"connect_timeout": 10}
 )
+
+if local:
+    @event.listens_for(engine, "connect")
+    def register_lower(connection, _):
+        # SQLite lower() по умолчанию работает только с ASCII.
+        connection.create_function("lower", 1, lambda s: s.lower() if s else s, deterministic=True)
+
 
 
 def check_connection():

@@ -87,10 +87,20 @@ class SearchEngine:
         self.offers = offers
         self.log_path = log_path
 
-        self.bm25 = BM25([
+        self.bm25 = BM25(
             index_tokens(doc_text(offer))
             for offer in offers
-        ])
+        )
+        self.servers = [
+            o for o in offers
+            if "рабочая станция" not in o["name"].lower()
+            and o.get("category_path", "").split(">")[-1].strip().lower()
+            in {"rack-серверы", "микросерверы", "серверы", "серверное оборудование", "стоечные серверы"}
+        ]
+        self.shelf = sorted(
+            (o for o in offers if is_orderable(o)),
+            key=lambda o: o.get("popularity", 0), reverse=True
+        )
 
         self.fixer = SpellFixer({
             token: len(postings)
@@ -115,18 +125,24 @@ class SearchEngine:
             tokens += index_tokens(" ".join(intent["expand"]))
 
         best = {}
+        query_has_docker = any(t.startswith("docker") for t in tokens)
+        single_term = analysis["groups"][0] if len(analysis["groups"]) == 1 and not intent else ()
 
         for i, score in self.bm25.search(tokens, k=None):
             offer = self.offers[i]
 
-            # Если ищут Docker, исключаем товары,
-            # в названии которых прямо указано отсутствие Docker.
-            query_has_docker = any(
-                token.startswith("docker")
-                for token in tokens
-            )
-
             offer_name = offer.get("name", "").lower()
+
+            if "windows server" in phrase and "windows server" not in offer_name:
+                continue
+            # При коротком запросе прямое название бренда или продукта
+            # важнее упоминания в описании сторонней услуги.
+            if single_term:
+                vendor = offer.get("vendor", "").lower()
+                if vendor in single_term or offer_name.startswith(tuple(single_term)):
+                    score *= 4
+                elif any(t in offer_name.split() for t in single_term):
+                    score *= 2
 
             if query_has_docker and (
                     "w/o docker" in offer_name
@@ -270,6 +286,37 @@ class SearchEngine:
             "reason": reason,
         }
 
+    def _server_models(self, reqs):
+        # В фиде конфигурации DEPO не имеют group_id. Показываем
+        # доступную конфигурацию с минимальной ценой для каждой модели.
+        models, families = set(), set()
+        for o in sorted(self.servers, key=lambda x: (not is_orderable(x), x.get("price", 0))):
+            model = o["name"].split("/")[0].casefold()
+            if model in models or family_of(o) in families:
+                continue
+            models.add(model)
+            families.add(family_of(o))
+            checks, factor = check_product(o, reqs)
+            yield {**o, "family": family_of(o), "score": factor, "checks": checks,
+                   "coverage": 1.0, "intent_hit": True}
+
+    def _complete(self, results, reqs):
+        used = {r["family"] for r in results}
+        categories = {r.get("category_path") for r in results}
+        for diverse in (True, False):
+            for o in self.shelf:
+                if len(results) >= MIN_RESULTS:
+                    return
+                category = o.get("category_path")
+                if family_of(o) in used or (diverse and category in categories):
+                    continue
+                checks, _ = check_product(o, reqs)
+                if "mismatch" in checks.values():
+                    continue
+                results.append(self._as_result(o, "alternative", "Из каталога, вне точных совпадений"))
+                used.add(family_of(o))
+                categories.add(category)
+
     def _fill(self, results, top_k, reqs):
         used = {
             result["family"]
@@ -337,7 +384,7 @@ class SearchEngine:
                     and result["coverage"] >= 1
                 ):
                     result["role"] = "alternative"
-                    result["reason"] = "Популярный товар"
+                    result["reason"] = "Другое предложение из каталога"
 
                     add(result)
                     break
@@ -358,10 +405,17 @@ class SearchEngine:
                     )
                 )
 
-    def search_full(self, query: str, top_k: int = 4, log: bool = True):
+    def search_full(self, query: str, top_k: int = 4, log: bool = True, select_anchor=None):
         top_k = max(top_k, MIN_RESULTS)
 
-        intent = detect_intent(query)
+        normalized = " ".join(tokenize(corrected_query(query)))
+        hardware = bool(self.servers) and normalized in {
+            "сервер", "серверы", "server", "servers", "сервак", "серверное оборудование"
+        }
+        intent = detect_intent(normalized)
+        if "windows server" in normalized:
+            # Не удалять Server из составного названия продукта.
+            intent = None
 
         text = strip_consumed(
             strip_term(query),
@@ -380,12 +434,11 @@ class SearchEngine:
             for group in analysis["groups"]
         )
 
-        ranked = self._rank(
-            analysis,
-            reqs,
-            phrase=phrase,
-            intent=intent
-        )
+        if hardware:
+            intent = {**detect_intent("сервер"), "label": "Серверное оборудование"}
+            ranked = list(self._server_models(reqs))
+        else:
+            ranked = self._rank(analysis, reqs, phrase=phrase, intent=intent)
 
         # Основные результаты должны быть релевантными.
         full = [
@@ -430,9 +483,13 @@ class SearchEngine:
                         mixed.append(second[i])
                 full = mixed
 
+        if select_anchor and full:
+            select_anchor(full)
+
         if full:
-            block = full[:MAIN_SLOTS]
-            tail = full[MAIN_SLOTS:] + rest
+            slots = MIN_RESULTS if hardware else MAIN_SLOTS
+            block = full[:slots]
+            tail = full[slots:] + rest
         else:
             block = rest[:2]
             tail = rest[2:]
@@ -542,13 +599,17 @@ class SearchEngine:
                 if len(popular_recommendations) >= top_k:
                     break
 
-        if results and len(results) < top_k:
+        if results and len(results) < MIN_RESULTS and not hardware:
             self._fill(
                 results,
-                top_k,
+                MIN_RESULTS,
                 reqs
             )
 
+        if len(results) < MIN_RESULTS:
+            self._complete(results, reqs)
+        used = {r["family"] for r in results}
+        popular_recommendations = [r for r in popular_recommendations if r["family"] not in used]
         results = results[:top_k]
 
         if not full:
@@ -559,10 +620,10 @@ class SearchEngine:
 
             if popular_recommendations:
                 note += " Отдельно показаны популярные товары."
-        elif len(results) < top_k:
+        elif len(results) < MIN_RESULTS:
             note = (
                 f"Найдено товаров: {len(results)} "
-                f"(меньше {top_k}) — в каталоге больше нет подходящих."
+                f"(меньше {MIN_RESULTS}) — в каталоге больше нет подходящих."
             )
         else:
             note = ""

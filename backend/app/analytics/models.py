@@ -3,6 +3,9 @@ from sqlalchemy import (
     Integer, Float, DateTime, Index, func
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON
+
+JSON_DATA = JSON().with_variant(JSONB(), "postgresql")
 
 metadata = MetaData()
 
@@ -18,8 +21,8 @@ search_logs = Table(
     Column("returned_count", Integer, nullable=False),
     Column("match_count", Integer),
     Column("processing_time_ms", Float),
-    Column("result_ids", JSONB),
-    Column("fixes", JSONB),
+    Column("result_ids", JSON_DATA),
+    Column("fixes", JSON_DATA),
     Column(
         "created_at",
         DateTime(timezone=True),
@@ -37,7 +40,7 @@ user_events = Table(
     Column("mode", Text),
     Column("product_id", Text),
     Column("position", Integer),
-    Column("payload", JSONB),
+    Column("payload", JSON_DATA),
     Column(
         "created_at",
         DateTime(timezone=True),

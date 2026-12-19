@@ -2,7 +2,7 @@ import logging
 
 from backend.app.database import engine
 from backend.app.analytics.models import metadata, search_logs
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from backend.app.database import insert
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def record_search(result):
 
     try:
         with engine.begin() as conn:
-            stmt = pg_insert(search_logs).values(
+            stmt = insert(search_logs).values(
                     id=result["search_id"],
                     query=query,
                     normalized_query=result.get("normalized_query"),

@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, case
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from backend.app.database import insert
 
 from backend.app.database import engine
 from backend.app.analytics.models import search_logs, user_events
@@ -46,7 +46,7 @@ def create_event(event: EventRequest):
     event_id = event.event_id or str(uuid4())
 
     with engine.begin() as conn:
-        stmt = pg_insert(user_events).values(
+        stmt = insert(user_events).values(
             id=event_id,
             type=event.type,
             query=event.query,

@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Query, HTTPException
 from pydantic import BaseModel, Field
 
+from backend.app.search import agent
 from backend.app.search.loader import get_search_engine
 from backend.app.analytics.service import record_search
 
@@ -33,11 +34,7 @@ def execute_search(query, limit, request_id=None, log=True):
 
     search_engine = get_search_engine()
 
-    out = search_engine.search_full(
-        query,
-        top_k=limit,
-        log=False
-    )
+    out, agent_info = agent.search(search_engine, query, limit)
 
     results = out["results"]
 
@@ -46,6 +43,7 @@ def execute_search(query, limit, request_id=None, log=True):
         "query": query,
         "normalized_query": out["corrected"],
         "mode": "smart",
+        "agent": agent_info,
         "total": len(results),
         "products": [
             r for r in results
